@@ -3,6 +3,8 @@ import { newObjectKey, publicUrl, putObject } from "./r2";
 import { extractTags, stripTrailingTags, type DrawerItem, type DrawerKind, type DrawerMedia } from "./types";
 import { SITE_URL } from "../site";
 import { stripArticleTag } from "./article";
+import { logDrink } from "../drink";
+import { logActivity, parseDid } from "../activity";
 
 /** Telegram's bot API only lets bots download files up to 20 MB. */
 const MAX_BOT_FILE_BYTES = 20 * 1024 * 1024;
@@ -158,8 +160,41 @@ export async function handleTelegramUpdate(update: TgUpdate): Promise<void> {
         "Send me a thought, photo, video or song (mp3/wav) and it goes into your drawer. Add #tags at the end of the caption.",
         "Articles: add #article. Lines starting with -> are headings, ('image link') on its own line is an image, every other line is a paragraph. Longer than one message? Send it as a .txt file.",
         "Files over 20 MB: use /drawer/admin.",
+        "/drink <name> sets what the homepage says you're drinking. /drink on its own logs another cup of the same.",
+        "/did marks a day on the homepage activity grid: /did gym (a goal), /did client acme dashboard, /did freelance logo site, /did software cli tool.",
+        "Backfill real past work by ending with a date or range: /did client acme yesterday, /did freelance shop 2026-11-03, /did client acme 2026-11-01..2026-11-20 weekdays.",
       ].join("\n\n")
     );
+    return;
+  }
+
+  const didCommand = text?.trim().match(/^\/did(?:@\w+)?(?:\s+([\s\S]*))?$/i);
+  if (didCommand) {
+    const parsed = parseDid(didCommand[1] ?? "");
+    if ("error" in parsed) {
+      await reply(m.chat.id, m.message_id, parsed.error);
+      return;
+    }
+    try {
+      const n = await logActivity(parsed.kind, parsed.note, parsed.days);
+      const when = n === 1 ? parsed.days[0] : `${n} days (${parsed.days[0]} → ${parsed.days.at(-1)})`;
+      await reply(m.chat.id, m.message_id, `logged ${parsed.kind}: ${parsed.note} · ${when}`);
+    } catch (err) {
+      console.error("drawer telegram: logging activity failed", err);
+      await reply(m.chat.id, m.message_id, `Couldn't log that: ${(err as Error).message.slice(0, 200)}`).catch(() => {});
+    }
+    return;
+  }
+
+  const drinkCommand = text?.trim().match(/^\/drink(?:@\w+)?(?:\s+([\s\S]*))?$/i);
+  if (drinkCommand) {
+    try {
+      const drink = await logDrink(drinkCommand[1]);
+      await reply(m.chat.id, m.message_id, drink ? `now drinking: ${drink}` : "Nothing to repeat yet. Try /drink chai.");
+    } catch (err) {
+      console.error("drawer telegram: logging drink failed", err);
+      await reply(m.chat.id, m.message_id, `Couldn't log that drink: ${(err as Error).message.slice(0, 200)}`).catch(() => {});
+    }
     return;
   }
 

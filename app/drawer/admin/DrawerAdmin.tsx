@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import type { DrawerItem, DrawerKind, DrawerMedia, DrawerVisibility } from "../../lib/drawer/types";
 import { computeWaveform, formatDrawerDate } from "../../lib/drawer/format";
 import StoryEditor from "./StoryEditor";
+import ActivityPanel from "./ActivityPanel";
 
 const MAX_PHOTOS = 4;
 
@@ -292,6 +293,7 @@ export default function DrawerAdmin({ initialItems }: { initialItems: DrawerItem
     <>
       <Composer onPosted={(item) => setItems((all) => [item, ...all])} />
       <TelegramPanel />
+      <ActivityPanel />
 
       {note && (
         <p className="mt-4 font-outfit font-medium text-[#323232]" style={{ fontSize: 14 }}>

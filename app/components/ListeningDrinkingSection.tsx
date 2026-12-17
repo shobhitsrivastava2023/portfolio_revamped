@@ -1,46 +1,177 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { motion, useReducedMotion } from "framer-motion";
 import { t } from "../data/strings";
+import type { NowPlayingResponse, Track } from "../api/spotify/now-playing/route";
+import type { DrinkStatus } from "../lib/drink";
+import { HOME } from "../lib/home";
+import NowSlides from "./NowSlides";
 
-type NowPlaying =
-  | { isPlaying: true; track: string; artists: string; albumArtUrl: string | null; trackUrl: string | null }
-  | { isPlaying: false }
-  | null;
+const POLL_MS = 20_000;
 
+/** The latest now-playing answer, and when it arrived (so progress can tick on between polls). */
 function useNowPlaying() {
-  const [data, setData] = useState<NowPlaying>(null);
+  const [data, setData] = useState<{ np: NowPlayingResponse; at: number } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
     const poll = async () => {
+      let np: NowPlayingResponse = { state: "none" };
       try {
         const res = await fetch("/api/spotify/now-playing", { cache: "no-store" });
-        if (cancelled) return;
-        if (!res.ok) {
-          setData({ isPlaying: false });
-          return;
+        if (res.ok) {
+          const json = await res.json();
+          if (!json.error) np = json;
         }
-        const json = await res.json();
-        if (json.error) {
-          setData({ isPlaying: false });
-          return;
-        }
-        setData(json);
       } catch {
-        if (!cancelled) setData({ isPlaying: false });
+        // Offline or Spotify down: show the empty state.
       }
+      if (cancelled) return;
+      setData({ np, at: Date.now() });
+      // Check again when the song ends, so the next one shows up straight away.
+      const untilEnd = np.state === "playing" ? np.durationMs - np.progressMs + 1500 : Infinity;
+      timer = setTimeout(poll, Math.max(2000, Math.min(POLL_MS, untilEnd)));
     };
 
     poll();
-    const interval = setInterval(poll, 20_000);
     return () => {
       cancelled = true;
-      clearInterval(interval);
+      clearTimeout(timer);
     };
   }, []);
 
   return data;
+}
+
+/** The current time, refreshed every `intervalMs`. */
+function useNow(intervalMs: number) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), intervalMs);
+    return () => clearInterval(id);
+  }, [intervalMs]);
+  return now;
+}
+
+function timeAgo(iso: string, now: number): string {
+  const mins = Math.max(0, Math.round((now - new Date(iso).getTime()) / 60_000));
+  if (mins < 1) return "just now";
+  if (mins < 60) return `${mins}m ago`;
+  const hours = Math.round(mins / 60);
+  if (hours < 24) return `${hours}h ago`;
+  return `${Math.round(hours / 24)}d ago`;
+}
+
+const dayKey = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: HOME.timeZone });
+
+/** "since 9:40 am · cup #3 today", or null when nothing was logged today. */
+function drinkLine(drink: DrinkStatus, now: number): string | null {
+  const today = dayKey(new Date(now));
+  const cups = drink.recent.filter((s) => dayKey(new Date(s)) === today).length;
+  if (cups === 0) return null;
+  const time = new Date(drink.since)
+    .toLocaleTimeString("en-IN", { timeZone: HOME.timeZone, hour: "numeric", minute: "2-digit" })
+    .toLowerCase();
+  return `since ${time} · cup #${cups} today`;
+}
+
+const EQ_BARS = [
+  { delay: 0, duration: 0.9, still: 0.55 },
+  { delay: 0.25, duration: 0.75, still: 1 },
+  { delay: 0.1, duration: 1.05, still: 0.4 },
+  { delay: 0.4, duration: 0.85, still: 0.8 },
+];
+
+function Equalizer() {
+  const reduceMotion = useReducedMotion();
+  return (
+    <span className="flex h-3.5 items-end gap-[2px] rounded-sm bg-black/45 px-[3px] py-[2px]" aria-hidden>
+      {EQ_BARS.map((bar, i) => (
+        <motion.span
+          key={i}
+          className="block h-full w-[3px] origin-bottom rounded-[1px] bg-[#FFE7D0]"
+          initial={{ scaleY: bar.still }}
+          animate={reduceMotion ? { scaleY: bar.still } : { scaleY: [0.25, 1, 0.45, 0.85, 0.25] }}
+          transition={
+            reduceMotion
+              ? { duration: 0 }
+              : { duration: bar.duration * 1.6, delay: bar.delay, repeat: Infinity, ease: "easeInOut" }
+          }
+        />
+      ))}
+    </span>
+  );
+}
+
+/** Play button that opens the song in the visitor's music app of choice. */
+function ListenOn({ track }: { track: Track }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: PointerEvent) => {
+      if (!ref.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("pointerdown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  // Only Spotify has the exact track; the others get a search for "artist song".
+  const q = encodeURIComponent(`${track.artists.split(", ")[0]} ${track.track}`);
+  const links = [
+    { label: "Spotify", color: "#1DB954", href: track.trackUrl ?? `https://open.spotify.com/search/${q}` },
+    { label: "Apple Music", color: "#FA243C", href: `https://music.apple.com/search?term=${q}` },
+    { label: "YouTube Music", color: "#FF0000", href: `https://music.youtube.com/search?q=${q}` },
+  ];
+
+  return (
+    <div ref={ref} className="relative shrink-0">
+      <button
+        type="button"
+        aria-label={t("listening.openMenu")}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+        className="flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-full transition-transform hover:scale-105 active:scale-95"
+      >
+        <PlayButtonSvg />
+      </button>
+      {open && (
+        <div
+          role="menu"
+          className="absolute right-0 top-full z-20 mt-1 w-48 rounded-[10px] bg-[#FFF6EC] p-1.5 shadow-lg ring-1 ring-black/5"
+        >
+          <p className="px-2 pb-1 pt-0.5 font-outfit text-[11px] uppercase tracking-wider text-[#323232]/60">
+            {t("listening.openIn")}
+          </p>
+          {links.map((l) => (
+            <a
+              key={l.label}
+              role="menuitem"
+              href={l.href}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => setOpen(false)}
+              className="flex items-center gap-2 rounded-md px-2 py-2 font-outfit text-[15px] text-[#323232] no-underline hover:bg-[#FFE7D0]"
+            >
+              <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: l.color }} />
+              {l.label}
+            </a>
+          ))}
+        </div>
+      )}
+    </div>
+  );
 }
 function PlayButtonSvg() {
   return (
@@ -61,11 +192,11 @@ function PlayButtonSvg() {
   );
 }
 
-function CoffeeIconSvg() {
+function CoffeeIconSvg({ size = 24 }: { size?: number }) {
   return (
     <svg
-      width="24"
-      height="24"
+      width={size}
+      height={size}
       viewBox="0 0 24 24"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
@@ -101,124 +232,136 @@ function CoffeeIconSvg() {
 
 
 const LISTENING_MIN_HEIGHT = 96; // Enough for title + 2-line track; min 44px touch
-const RIGHT_GAP = 12; // Gap between "While Drinking to:" and drink card
-const ROW_MIN_HEIGHT = 44; // Min 44px for touch targets
 const MAX_TRACK_LABEL_LENGTH = 40;
 
-export default function ListeningDrinkingSection() {
-  const nowPlaying = useNowPlaying();
+export default function ListeningDrinkingSection({ drink }: { drink: DrinkStatus | null }) {
+  const data = useNowPlaying();
+  const np = data?.np ?? null;
+  const playing = np?.state === "playing" ? np : null;
+  // Tick every second while a song plays (progress bar), otherwise often enough for the clock card.
+  const now = useNow(playing ? 1000 : 10_000);
+  const track = np && np.state !== "none" ? np : null;
 
   let trackLabel: string;
-  if (nowPlaying === null) {
-    trackLabel = t("listening.track");
-  } else if (nowPlaying.isPlaying) {
-    const full = `${nowPlaying.artists} : ${nowPlaying.track}`;
-    trackLabel =
-      full.length > MAX_TRACK_LABEL_LENGTH
-        ? `${full.slice(0, MAX_TRACK_LABEL_LENGTH - 1)}…`
-        : full;
+  if (np === null) {
+    trackLabel = t("listening.loading");
+  } else if (track) {
+    // First artist only: features and soundtrack credits push the song name off the card.
+    const full = `${track.artists.split(", ")[0]} : ${track.track}`;
+    trackLabel = full.length > MAX_TRACK_LABEL_LENGTH ? `${full.slice(0, MAX_TRACK_LABEL_LENGTH - 1)}…` : full;
   } else {
     trackLabel = t("listening.notListening");
   }
 
+  const progress =
+    playing && data
+      ? Math.min(1, (playing.progressMs + Math.max(0, now - data.at)) / Math.max(1, playing.durationMs))
+      : 0;
+
+  const drinkName = drink?.name ?? t("listening.drink");
+  const drinkDetail = drink ? drinkLine(drink, now) : null;
+
   return (
-    <section
-      className="grid w-full max-w-[562px] grid-cols-[281px_281px] gap-0 max-[562px]:grid-cols-1"
-      style={{ marginTop: 70 }}
-    >
-      {/* Left: Currently Listening - full column width, min-height for title + track (2 lines) */}
-      <div className="flex w-[281px] max-[562px]:w-full">
+    <section className="w-full max-w-[562px]" style={{ marginTop: 70 }}>
+      <div className="flex gap-3 max-[562px]:flex-col">
+        {/* Left: what's playing, or the last song played */}
         <div
-          className="flex w-[281px] max-[562px]:w-full items-center justify-between gap-3 rounded-[10px] px-4 py-3"
-          style={{
-            minHeight: LISTENING_MIN_HEIGHT,
-            backgroundColor: "#1DB954",
-          }}
+          className={`relative flex min-w-0 flex-1 basis-0 max-[562px]:basis-auto items-center justify-between gap-3 rounded-[10px] px-4 pt-3 ${playing ? "pb-5" : "pb-3"}`}
+          style={{ minHeight: LISTENING_MIN_HEIGHT, backgroundColor: "#1DB954" }}
         >
           <div className="min-w-0 flex-1 flex items-center gap-3">
-            {nowPlaying?.isPlaying && nowPlaying.albumArtUrl && (
-              <img
-                src={nowPlaying.albumArtUrl}
-                alt=""
-                width={40}
-                height={40}
-                className="rounded shrink-0"
-              />
+            {track && (
+              <div className="relative h-10 w-10 shrink-0">
+                {track.albumArtUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element -- Spotify CDN art, already sized
+                  <img
+                    src={track.albumArtUrl}
+                    alt=""
+                    width={40}
+                    height={40}
+                    className={`h-10 w-10 rounded object-cover ${playing ? "" : "opacity-80"}`}
+                  />
+                ) : (
+                  <div className="h-10 w-10 rounded bg-black/15" />
+                )}
+                {playing && (
+                  <span className="absolute bottom-1 left-1">
+                    <Equalizer />
+                  </span>
+                )}
+              </div>
             )}
             <div className="min-w-0 flex-1">
               <p
-                className="font-outfit font-normal text-[#323232] leading-tight"
-                style={{ fontSize: 24, letterSpacing: "-0.05em" }}
+                // Small label, matching the slides next to it, so the song gets the room.
+                className="font-outfit uppercase tracking-wider text-[#323232]/75"
+                style={{ fontSize: 11, lineHeight: 1.4 }}
               >
-                {t("listening.title")}
+                {np?.state === "recent" ? t("listening.lastPlayed") : t("listening.title")}
               </p>
-              {nowPlaying?.isPlaying && nowPlaying.trackUrl ? (
+              {track?.trackUrl ? (
                 <a
-                  href={nowPlaying.trackUrl}
+                  href={track.trackUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="font-outfit font-normal block hover:underline line-clamp-2 wrap-break-word"
-                  style={{
-                    fontSize: 16,
-                    color: "var(--background)",
-                    lineHeight: 1.35,
-                  }}
+                  className="font-outfit font-medium block hover:underline line-clamp-2 wrap-break-word"
+                  style={{ fontSize: 17, color: "var(--background)", lineHeight: 1.3, marginTop: 2 }}
                 >
                   {trackLabel}
                 </a>
               ) : (
                 <p
-                  className="font-outfit font-normal line-clamp-2 wrap-break-word"
-                  style={{
-                    fontSize: 16,
-                    color: "var(--background)",
-                    lineHeight: 1.35,
-                  }}
+                  className="font-outfit font-medium line-clamp-2 wrap-break-word"
+                  style={{ fontSize: 17, color: "var(--background)", lineHeight: 1.3, marginTop: 2 }}
                 >
                   {trackLabel}
                 </p>
               )}
+              {np?.state === "recent" && (
+                <p className="font-outfit text-[#323232]/70" style={{ fontSize: 13, lineHeight: 1.3 }}>
+                  {timeAgo(np.playedAt, now)}
+                </p>
+              )}
             </div>
           </div>
-          <PlayButtonSvg />
+          {track ? <ListenOn track={track} /> : <PlayButtonSvg />}
+
+          {playing && (
+            <div
+              className="absolute bottom-2.5 left-4 right-4 h-[3px] overflow-hidden rounded-full bg-black/15"
+              role="progressbar"
+              aria-label="Song progress"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={Math.round(progress * 100)}
+            >
+              <div
+                className="h-full rounded-full bg-[#FFE7D0]"
+                style={{ width: `${progress * 100}%`, transition: "width 1s linear" }}
+              />
+            </div>
+          )}
+        </div>
+
+        {/* Right: local time and weather, alternating with what I'm building */}
+        {/* basis-0 splits the row in equal halves; stacked on phones it must size to content, or the slide text runs under the dots. */}
+        <div className="min-w-0 flex-1 basis-0 max-[562px]:basis-auto" style={{ minHeight: LISTENING_MIN_HEIGHT }}>
+          <NowSlides now={now} />
         </div>
       </div>
 
-      {/* Right: match left column height; gap between title and drink card */}
-      <div
-        className="flex w-[281px] max-[562px]:w-full flex-col items-end justify-between"
-        style={{ minHeight: LISTENING_MIN_HEIGHT }}
+      {/* Under both cards: the drink, as a quiet footnote */}
+      <p
+        className="mt-3 flex items-center gap-2 font-outfit text-[#323232]/80"
+        style={{ fontSize: 14, lineHeight: 1.3 }}
+        suppressHydrationWarning
       >
-        <div
-          className="flex w-[236px] max-[562px]:w-full min-h-[44px] items-end font-outfit font-medium text-[#323232]"
-          style={{
-            minHeight: ROW_MIN_HEIGHT,
-            fontSize: 32,
-            letterSpacing: "-0.05em",
-          }}
-        >
-          {t("listening.whileDrinking")}
-        </div>
-        <div
-          className="flex w-[236px] max-[562px]:w-full min-h-[44px] items-center gap-3 rounded-[10px] px-4"
-          style={{
-            minHeight: ROW_MIN_HEIGHT,
-            marginTop: RIGHT_GAP,
-            backgroundColor: "#FC6E20",
-          }}
-        >
-          <CoffeeIconSvg />
-          <span
-            className="font-outfit font-medium"
-            style={{
-              fontSize: 18,
-              color: "var(--background)",
-            }}
-          >
-            {t("listening.drink")}
-          </span>
-        </div>
-      </div>
+        <CoffeeIconSvg size={18} />
+        <span>
+          {t("listening.fuelledBy")} <span className="font-medium text-[#FC6E20]">{drinkName}</span>
+          {drinkDetail && <span className="text-[#323232]/60"> · {drinkDetail}</span>}
+        </span>
+      </p>
     </section>
   );
 }

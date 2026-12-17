@@ -71,7 +71,7 @@ function Tile({ item }: { item: DrawerItem }) {
   }
 }
 
-/** Homepage: the latest few drawer items, above Proof of Work. Hidden when the drawer is empty. */
+/** Homepage: the latest few drawer items, below Beyond Code. Hidden when the drawer is empty. */
 export default function DrawerSection({ items }: { items: DrawerItem[] }) {
   if (items.length === 0) return null;
   return (

@@ -1,9 +1,12 @@
 import { NextResponse } from "next/server";
 
 const SPOTIFY_AUTH_URL = "https://accounts.spotify.com/authorize";
-const SCOPES = ["user-read-currently-playing", "user-read-playback-state"].join(
-  " "
-);
+const SCOPES = [
+  "user-read-currently-playing",
+  "user-read-playback-state",
+  "user-read-recently-played",
+  "user-top-read",
+].join(" ");
 
 export function GET() {
   const clientId = process.env.SPOTIFY_CLIENT_ID;
