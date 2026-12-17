@@ -46,6 +46,7 @@ export const STRINGS = {
   "drawer.intro": "thoughts, photos, clips and songs. unfiltered, newest first.",
   "drawer.empty": "nothing in the drawer yet.",
   "drawer.open": "open the drawer",
+  "drawer.tagline": "where my thoughts, photos, clips and songs end up, straight from my phone.",
   "drawer.pinned": "pinned",
   "drawer.share": "share",
   "drawer.copied": "link copied",

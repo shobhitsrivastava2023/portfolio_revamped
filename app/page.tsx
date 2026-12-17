@@ -12,15 +12,12 @@ import Footer from "./components/Footer";
 import { getContributions } from "./lib/github";
 import { getLeetCodeStats } from "./lib/leetcode";
 import DrawerSection from "./components/drawer/DrawerSection";
-import { listPublicDrawerItems } from "./lib/drawer/db";
 import { getDrinkStatus } from "./lib/drink";
 import { getActivity } from "./lib/activity";
 
 export default async function Home() {
-  const [contributions, drawerItems, leetcode, drink] = await Promise.all([
+  const [contributions, leetcode, drink] = await Promise.all([
     getContributions(),
-    // The homepage shouldn't break if the database is unreachable; the section just hides.
-    listPublicDrawerItems(3).catch(() => []),
     getLeetCodeStats(),
     // No drinks table or no database: fall back to the default drink.
     getDrinkStatus().catch(() => null),
@@ -39,7 +36,7 @@ export default async function Home() {
         <ListeningDrinkingSection drink={drink} />
         <ProofOfWorkSection activity={activity} />
         <BeyondCode />
-        <DrawerSection items={drawerItems} />
+        <DrawerSection />
         <Philosophy />
         <MusicProduction />
         <Suspense fallback={null}>
