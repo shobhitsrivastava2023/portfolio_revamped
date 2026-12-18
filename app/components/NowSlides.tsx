@@ -13,23 +13,30 @@ const SLIDE_MS = 6000;
 type Weather = Exclude<WeatherResponse, { error: string }>;
 
 
-/** GET a JSON endpoint once on mount; null until it answers or when it fails. */
-function useJson<T>(url: string, pick: (json: unknown) => T | null): T | null {
+/** GET a JSON endpoint on mount and then every `refreshMs`; null until it answers. A failed refresh keeps the last value. */
+function useJson<T>(url: string, pick: (json: unknown) => T | null, refreshMs: number): T | null {
   const [value, setValue] = useState<T | null>(null);
   useEffect(() => {
     let cancelled = false;
-    fetch(url)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((json) => {
-        if (!cancelled && json) setValue(pick(json));
-      })
-      .catch(() => {});
+    const load = () =>
+      fetch(url)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((json) => {
+          if (!cancelled && json) {
+            const picked = pick(json);
+            if (picked) setValue(picked);
+          }
+        })
+        .catch(() => {});
+    load();
+    const id = setInterval(load, refreshMs);
     return () => {
       cancelled = true;
+      clearInterval(id);
     };
-    // pick is a module-level function; only the url matters.
+    // pick is a module-level function; only the url and interval matter.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [url]);
+  }, [url, refreshMs]);
   return value;
 }
 
@@ -107,9 +114,10 @@ function usePreviewWeather(): { kind: WeatherKind; isDay: boolean | null } | nul
 }
 
 /** Right of the Spotify card: Bengaluru's time and weather, alternating with my most-played tracks lately. */
-export default function NowSlides({ now }: { now: number }) {
-  const weather = useJson("/api/weather", pickWeather);
-  const topTracks = useJson("/api/spotify/top-tracks", pickTopTracks);
+export default function NowSlides({ now }: { now: number | null }) {
+  // Matches each endpoint's own cache: weather every 15 minutes, top tracks hourly.
+  const weather = useJson("/api/weather", pickWeather, 15 * 60_000);
+  const topTracks = useJson("/api/spotify/top-tracks", pickTopTracks, 60 * 60_000);
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
 
@@ -122,15 +130,23 @@ export default function NowSlides({ now }: { now: number }) {
     return () => clearInterval(id);
   }, [paused, slideCount]);
 
-  const date = new Date(now);
-  const hour = Number(date.toLocaleString("en-GB", { timeZone: HOME.timeZone, hour: "2-digit", hour12: false })) % 24;
+  // `now` is null in the cached server HTML: keep the space, fill it in the browser.
+  const date = now === null ? null : new Date(now);
+  const hour = date
+    ? Number(date.toLocaleString("en-GB", { timeZone: HOME.timeZone, hour: "2-digit", hour12: false })) % 24
+    : 12;
   const time = date
-    .toLocaleTimeString("en-IN", { timeZone: HOME.timeZone, hour: "numeric", minute: "2-digit" })
-    .toLowerCase();
+    ? date.toLocaleTimeString("en-IN", { timeZone: HOME.timeZone, hour: "numeric", minute: "2-digit" }).toLowerCase()
+    : "\u00a0";
   const preview = usePreviewWeather();
   const kind = preview?.kind ?? (weather ? weatherKind(weather.code) : null);
   const isDay = preview?.isDay ?? weather?.isDay ?? (hour >= 6 && hour < 18);
-  const sky = sceneColors(kind, isDay, preview?.isDay != null ? skyFor(isDay ? 12 : 22) : skyFor(hour));
+  const clearSky = preview?.isDay != null ? skyFor(isDay ? 12 : 22) : skyFor(hour);
+  // Until the browser knows the time, a neutral card instead of guessing day or night.
+  const sky =
+    date || preview
+      ? sceneColors(kind, isDay, clearSky)
+      : { bg: "#323232", fg: "#FFE7D0", muted: "rgba(255,231,208,0.65)" };
   // Dark dots on the light dawn card, cream everywhere else.
   const dotColor = current === 0 ? sky.fg : "#FFE7D0";
   const weatherText = kind
@@ -153,7 +169,6 @@ export default function NowSlides({ now }: { now: number }) {
         <p
           className="font-outfit font-medium leading-none"
           style={{ fontSize: 32, letterSpacing: "-0.05em", color: sky.fg, marginTop: 4 }}
-          suppressHydrationWarning
         >
           {time}
         </p>

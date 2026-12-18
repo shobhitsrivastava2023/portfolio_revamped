@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { t } from "../data/strings";
 import type { NowPlayingResponse, Track } from "../api/spotify/now-playing/route";
@@ -45,14 +45,30 @@ function useNowPlaying() {
   return data;
 }
 
-/** The current time, refreshed every `intervalMs`. */
-function useNow(intervalMs: number) {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), intervalMs);
-    return () => clearInterval(id);
-  }, [intervalMs]);
-  return now;
+/** Calls `onTick` on every whole second, so clocks change exactly when the second (and minute) does. */
+function subscribeToSeconds(onTick: () => void) {
+  let id: ReturnType<typeof setTimeout>;
+  const next = () => {
+    id = setTimeout(() => {
+      onTick();
+      next();
+    }, 1000 - (Date.now() % 1000));
+  };
+  next();
+  return () => clearTimeout(id);
+}
+
+/**
+ * The current time to the second, or null while rendering on the server.
+ * The homepage HTML is cached, so a time baked into it would be stale; rendering
+ * nothing there lets the browser fill in its own clock straight away.
+ */
+function useClock(): number | null {
+  return useSyncExternalStore(
+    subscribeToSeconds,
+    () => Math.floor(Date.now() / 1000) * 1000,
+    () => null
+  );
 }
 
 function timeAgo(iso: string, now: number): string {
@@ -238,8 +254,7 @@ export default function ListeningDrinkingSection({ drink }: { drink: DrinkStatus
   const data = useNowPlaying();
   const np = data?.np ?? null;
   const playing = np?.state === "playing" ? np : null;
-  // Tick every second while a song plays (progress bar), otherwise often enough for the clock card.
-  const now = useNow(playing ? 1000 : 10_000);
+  const now = useClock();
   const track = np && np.state !== "none" ? np : null;
 
   let trackLabel: string;
@@ -255,11 +270,11 @@ export default function ListeningDrinkingSection({ drink }: { drink: DrinkStatus
 
   const progress =
     playing && data
-      ? Math.min(1, (playing.progressMs + Math.max(0, now - data.at)) / Math.max(1, playing.durationMs))
+      ? Math.min(1, (playing.progressMs + Math.max(0, (now ?? data.at) - data.at)) / Math.max(1, playing.durationMs))
       : 0;
 
   const drinkName = drink?.name ?? t("listening.drink");
-  const drinkDetail = drink ? drinkLine(drink, now) : null;
+  const drinkDetail = drink && now !== null ? drinkLine(drink, now) : null;
 
   return (
     <section className="w-full max-w-[562px]" style={{ marginTop: 70 }}>
@@ -319,7 +334,7 @@ export default function ListeningDrinkingSection({ drink }: { drink: DrinkStatus
               )}
               {np?.state === "recent" && (
                 <p className="font-outfit text-[#323232]/70" style={{ fontSize: 13, lineHeight: 1.3 }}>
-                  {timeAgo(np.playedAt, now)}
+                  {now !== null ? timeAgo(np.playedAt, now) : "\u00a0"}
                 </p>
               )}
             </div>
@@ -354,7 +369,6 @@ export default function ListeningDrinkingSection({ drink }: { drink: DrinkStatus
       <p
         className="mt-3 flex items-center gap-2 font-outfit text-[#323232]/80"
         style={{ fontSize: 14, lineHeight: 1.3 }}
-        suppressHydrationWarning
       >
         <CoffeeIconSvg size={18} />
         <span>
