@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { t } from "../data/strings";
+import { SECTION_GAP } from "../lib/spacing";
 
 export default function Footer() {
   const year = new Date().getFullYear();
@@ -10,7 +11,7 @@ export default function Footer() {
     <footer
       className="w-full max-w-[562px] rounded-[10px] bg-[#323232] px-6 py-6 font-outfit font-medium text-[#FFE7D0]"
       style={{
-        marginTop: 69,
+        marginTop: SECTION_GAP,
         marginBottom: 40,
         fontSize: 14,
         letterSpacing: "-0.05em",

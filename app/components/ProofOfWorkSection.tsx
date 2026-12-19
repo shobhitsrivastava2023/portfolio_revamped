@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { t } from "../data/strings";
 import type { ActivityDay } from "../lib/activity";
+import { SECTION_GAP } from "../lib/spacing";
 
 type Source = "github" | "client" | "freelance" | "software" | "leetcode" | "goal" | "drawer";
 
@@ -152,7 +153,7 @@ export default function ProofOfWorkSection({ activity }: { activity: ActivityDay
   }, []);
 
   return (
-    <section className="w-full max-w-[562px]" style={{ marginTop: 70 }}>
+    <section className="w-full max-w-[562px]" style={{ marginTop: SECTION_GAP }}>
       <div
         className="w-full rounded-[10px] bg-[#323232] px-5 py-4 text-background"
         style={{ borderRadius: 10 }}

@@ -87,8 +87,11 @@ export const STRINGS = {
     "No events yet. Once GitHub webhooks are connected, you’ll see commits/PRs/CI here in near real time.",
   // Philosophy
   "philosophy.title": "philosophy",
+  "philosophy.intro": "this part is raw. it's where i think out loud.",
+  "philosophy.belief": "genuine struggle always outlasts luck.",
+  // Paragraphs are separated by a blank line.
   "philosophy.body":
-    "this part is raw here, a space where i put my thoughts in. my journey has been tough, even though i still need to learn a lot but something that i am a firm believer of, genuine struggle always surpasses luck. I've seen so many of my people getting places for which they didnt prepare or worked hard for, purely based on luck. and i want to prove them wrong.",
+    "my journey hasn't been easy, and i still have a lot to learn. i've watched people around me land places they never prepared for, purely on luck, and for a while that got to me. it made the work feel optional.\n\nit isn't. luck can get you through a door, but it can't make you good at what's on the other side. the hours you put in when nobody is watching compound: into skill, into judgement, into the kind of confidence nobody can hand you.\n\nso that's the bet i'm making, and i want to prove it, to them and to myself: showing up every day still wins. this site is part of that proof.",
   // Music Production
   "music.title": "Music Production",
   "music.body":

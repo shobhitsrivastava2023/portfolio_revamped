@@ -7,6 +7,7 @@ import type { NowPlayingResponse, Track } from "../api/spotify/now-playing/route
 import type { DrinkStatus } from "../lib/drink";
 import { HOME } from "../lib/home";
 import NowSlides from "./NowSlides";
+import { SECTION_GAP } from "../lib/spacing";
 
 const POLL_MS = 20_000;
 
@@ -277,11 +278,13 @@ export default function ListeningDrinkingSection({ drink }: { drink: DrinkStatus
   const drinkDetail = drink && now !== null ? drinkLine(drink, now) : null;
 
   return (
-    <section className="w-full max-w-[562px]" style={{ marginTop: 70 }}>
-      <div className="flex gap-3 max-[562px]:flex-col">
+    <section className="w-full max-w-[562px]" style={{ marginTop: SECTION_GAP }}>
+      {/* Equal halves, like the cards above. A grid, not flex: with flex-basis 0 the green card's
+          padding was added on top of its share, making it ~32px wider than the slides. */}
+      <div className="grid grid-cols-2 gap-x-5 max-[562px]:grid-cols-1 max-[562px]:gap-y-5">
         {/* Left: what's playing, or the last song played */}
         <div
-          className={`relative flex min-w-0 flex-1 basis-0 max-[562px]:basis-auto items-center justify-between gap-3 rounded-[10px] px-4 pt-3 ${playing ? "pb-5" : "pb-3"}`}
+          className={`relative flex min-w-0 items-center justify-between gap-3 rounded-[10px] px-4 pt-3 ${playing ? "pb-5" : "pb-3"}`}
           style={{ minHeight: LISTENING_MIN_HEIGHT, backgroundColor: "#1DB954" }}
         >
           <div className="min-w-0 flex-1 flex items-center gap-3">
@@ -359,8 +362,7 @@ export default function ListeningDrinkingSection({ drink }: { drink: DrinkStatus
         </div>
 
         {/* Right: local time and weather, alternating with what I'm building */}
-        {/* basis-0 splits the row in equal halves; stacked on phones it must size to content, or the slide text runs under the dots. */}
-        <div className="min-w-0 flex-1 basis-0 max-[562px]:basis-auto" style={{ minHeight: LISTENING_MIN_HEIGHT }}>
+        <div className="min-w-0" style={{ minHeight: LISTENING_MIN_HEIGHT }}>
           <NowSlides now={now} />
         </div>
       </div>

@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { t } from "../data/strings";
+import { SECTION_GAP } from "../lib/spacing";
 
 /** Spotify artist page. Leave empty to hide the link. */
 const MUSIC_URL = "https://open.spotify.com/artist/7zy2N6RF08pABki08HEw1B";
@@ -11,7 +12,7 @@ export default function MusicProduction() {
     <section
       className="w-full max-w-[562px] rounded-[10px] pt-8 pb-8 pl-8 pr-[70px] max-[562px]:pr-8"
       style={{
-        marginTop: 50,
+        marginTop: SECTION_GAP,
         minHeight: 440,
         backgroundColor: "#323232",
       }}

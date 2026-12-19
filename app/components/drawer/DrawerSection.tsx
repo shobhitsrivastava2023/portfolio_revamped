@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { motion, useInView, useReducedMotion, type Variants } from "framer-motion";
 import { t } from "../../data/strings";
+import { SECTION_GAP } from "../../lib/spacing";
 
 const SPRING = { type: "spring", stiffness: 260, damping: 18 } as const;
 
@@ -118,7 +119,7 @@ export default function DrawerSection() {
   const open = hovered || peeking;
 
   return (
-    <section className="w-full max-w-[562px]" style={{ marginTop: 70 }}>
+    <section className="w-full max-w-[562px]" style={{ marginTop: SECTION_GAP }}>
       <Link
         ref={ref}
         href="/drawer"

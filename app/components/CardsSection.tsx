@@ -9,6 +9,7 @@ import ProjectCover from "./ProjectCover";
 import { EXPERIENCES } from "../data/experience";
 import { t } from "../data/strings";
 import { LEETCODE_URL, LEETCODE_USERNAME, type LeetCodeStats } from "../lib/leetcode";
+import { CARD_GAP } from "../lib/spacing";
 
 function ChevronDown({ className, rotate }: { className?: string; rotate?: boolean }) {
   return (
@@ -729,24 +730,24 @@ export default function CardsSection({ leetcode }: { leetcode: LeetCodeStats | n
       title={t("cards.projects")}
       titleSize="clamp(32px, 11.39cqw, 64px)"
       tone="orange"
-      widthClass={stacked ? "w-[271px]" : "w-full"}
-      marginTop={stacked ? 0 : 20}
+      widthClass="w-full"
+      marginTop={stacked ? 0 : CARD_GAP}
       fillRow={!stacked}
       layoutId="projects-card"
     />
   );
 
   return (
-    // Two columns at every width: fixed 281px columns on desktop, equal halves with a 12px gap on phones.
+    // Two equal halves with a 20px gap (same as CARD_GAP) at every width, matching the sections below (Listening etc.).
     // Text sizes use cqw (this section is the container) so phones get the desktop layout, scaled.
     <section
-      className="@container grid w-full max-w-[562px] grid-cols-[281px_281px] gap-0 max-[562px]:grid-cols-2 max-[562px]:gap-x-3 [--left-card:calc(50%-6px)] [--right-card:calc(50%-6px)] min-[563px]:[--left-card:271px] min-[563px]:[--right-card:224px]"
-      style={{ marginTop: 40 }}
+      className="@container grid w-full max-w-[562px] grid-cols-2 gap-x-5 [--left-card:calc(50%-10px)] [--right-card:calc(50%-10px)]"
+      style={{ marginTop: CARD_GAP }}
     >
       {/* Row 1, left: resume, Experience, Projects, aligned to navbar left */}
-      <div className="flex w-[281px] max-[562px]:w-full flex-col">
+      <div className="flex w-full min-w-0 flex-col">
         <motion.div
-          className="relative mr-auto max-w-[271px] overflow-hidden max-[562px]:max-w-none"
+          className="relative mr-auto overflow-hidden"
           initial={{ width: 56 }}
           animate={{ width: "100%" }}
           transition={{ duration: 0.6, ease: [0.25, 0.1, 0.25, 1] }}
@@ -768,7 +769,7 @@ export default function CardsSection({ leetcode }: { leetcode: LeetCodeStats | n
           <a
             href="/shobhit_srivastava_2026_march.pdf"
             download="Shobhit_Srivastava_Resume.pdf"
-            className="flex w-full min-h-[44px] items-center justify-center gap-2 rounded-[10px] bg-[#FC6E20] font-semibold text-[#323232] touch-manipulation transition-opacity hover:opacity-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#323232] focus-visible:ring-offset-2 focus-visible:ring-offset-[#FFE7D0] min-[563px]:min-w-[271px]"
+            className="flex w-full min-h-[44px] items-center justify-center gap-2 rounded-[10px] bg-[#FC6E20] font-semibold text-[#323232] touch-manipulation transition-opacity hover:opacity-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#323232] focus-visible:ring-offset-2 focus-visible:ring-offset-[#FFE7D0]"
             style={{
               height: 47,
               fontSize: "clamp(15px, 4.27cqw, 24px)",
@@ -779,7 +780,7 @@ export default function CardsSection({ leetcode }: { leetcode: LeetCodeStats | n
             <DownloadIcon />
           </a>
         </motion.div>
-        <div aria-hidden style={{ minHeight: 35 }} />
+        <div aria-hidden style={{ minHeight: CARD_GAP }} />
         <ExpandCard
           id="section-experience"
           panelId="experience-panel"
@@ -788,7 +789,7 @@ export default function CardsSection({ leetcode }: { leetcode: LeetCodeStats | n
           title={t("cards.experience")}
           titleSize="clamp(24px, 8.54cqw, 48px)"
           tone="dark"
-          widthClass="w-[271px]"
+          widthClass="w-full"
           marginTop={0}
           fillRow={false}
           growWhenOpen
@@ -804,16 +805,16 @@ export default function CardsSection({ leetcode }: { leetcode: LeetCodeStats | n
             bottom lines up with the status card; when Experience opens it grows down to its panel instead. */}
         {!experienceOpen && (
           <>
-            <div aria-hidden className="flex-1" style={{ minHeight: 20 }} />
+            <div aria-hidden className="flex-1" style={{ minHeight: CARD_GAP }} />
             {projectsCard(true)}
           </>
         )}
       </div>
 
       {/* Row 1, right: status, aligned to navbar right */}
-      <div className="flex w-[281px] max-[562px]:w-full flex-col items-end">
+      <div className="flex w-full min-w-0 flex-col items-end">
         <div
-          className="relative flex w-[224px] max-[562px]:w-full flex-1 flex-col justify-between overflow-hidden border-2 border-[#323232] bg-[#FFE7D0] p-4 max-[562px]:p-3 font-bold leading-tight text-[#323232]"
+          className="relative flex w-full flex-1 flex-col justify-between overflow-hidden border-2 border-[#323232] bg-[#FFE7D0] p-4 max-[562px]:p-3 font-bold leading-tight text-[#323232]"
           style={{ letterSpacing: "-0.05em" }}
         >
           <div className="min-h-0 min-w-0" style={{ marginTop: 36 }}>
@@ -874,7 +875,7 @@ export default function CardsSection({ leetcode }: { leetcode: LeetCodeStats | n
       )}
 
       {/* Row 2, left: Competitive profile */}
-      <div className="flex w-[281px] max-[562px]:w-full flex-col">
+      <div className="flex w-full min-w-0 flex-col">
         <ExpandCard
           id="section-competitive"
           panelId="competitive-panel"
@@ -884,14 +885,14 @@ export default function CardsSection({ leetcode }: { leetcode: LeetCodeStats | n
           // Long title: 48px on desktop, but shrinks faster than the others on phones (~21px).
           titleSize="clamp(21px, calc(14.3cqw - 32px), 48px)"
           tone="dark"
-          widthClass="w-[271px]"
-          marginTop={20}
+          widthClass="w-full"
+          marginTop={CARD_GAP}
         />
         <JoinGap active={contactOpen} />
       </div>
 
       {/* Row 2, right: Contact */}
-      <div className="flex w-[281px] max-[562px]:w-full flex-col items-end">
+      <div className="flex w-full min-w-0 flex-col items-end">
         <ExpandCard
           id="section-contact"
           panelId="contact-panel"
@@ -900,8 +901,8 @@ export default function CardsSection({ leetcode }: { leetcode: LeetCodeStats | n
           title={t("cards.contact")}
           titleSize="clamp(24px, 8.54cqw, 48px)"
           tone="dark"
-          widthClass="w-[224px]"
-          marginTop={20}
+          widthClass="w-full"
+          marginTop={CARD_GAP}
         />
         <JoinGap active={competitiveOpen} />
       </div>

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { BLOGS } from "../data/blogs";
 import { t } from "../data/strings";
+import { SECTION_GAP } from "../lib/spacing";
 
 export default function Blogs() {
   const searchParams = useSearchParams();
@@ -21,7 +22,7 @@ export default function Blogs() {
     <section
       id="section-blogs"
       className="w-full max-w-[562px]"
-      style={{ marginTop: 69 }}
+      style={{ marginTop: SECTION_GAP }}
     >
       <Link
         href="/blog"

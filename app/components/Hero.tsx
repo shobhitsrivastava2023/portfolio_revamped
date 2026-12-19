@@ -35,7 +35,7 @@ function VerticalBarcode({ className }: { className?: string }) {
 export default function Hero() {
   return (
     <section
-      className="grid w-full max-w-[562px] grid-cols-[281px_281px] gap-0 max-[562px]:grid-cols-2 max-[562px]:gap-x-3"
+      className="grid w-full max-w-[562px] grid-cols-2 gap-x-5"
       style={{ marginTop: 40 }}
     >
       {/* The intro isn't shown any more; keep it for search engines and screen readers */}
@@ -44,21 +44,21 @@ export default function Hero() {
         {t("hero.intro")} {t("hero.cta")}
       </p>
 
-      {/* Left column: barcode, same width as the cards below and same height as the photo.
-          On phones both halves are equal width, so sharing the photo's 224:272 shape keeps them level. */}
-      <div className="flex w-[281px] max-[562px]:aspect-224/272 max-[562px]:w-full">
-        <VerticalBarcode className="h-[272px] w-[271px] text-[#323232] max-[562px]:h-full max-[562px]:w-full" />
+      {/* Left column: barcode. Both halves are equal width, like the cards below, so sharing the
+          photo's 224:272 shape keeps them level. */}
+      <div className="flex aspect-224/272 w-full">
+        <VerticalBarcode className="h-full w-full text-[#323232]" />
       </div>
 
       {/* Right column: photo attached to right margin of navbar */}
-      <div className="flex w-[281px] max-[562px]:w-full justify-end">
+      <div className="flex w-full">
         <Image
           src="/music.jpg"
           alt="Shobhit Srivastava"
           width={224}
           height={272}
-          sizes="(max-width: 562px) 50vw, 224px"
-          className="h-[272px] w-[224px] rounded-[9px] object-cover max-[562px]:aspect-224/272 max-[562px]:h-auto max-[562px]:w-full"
+          sizes="(max-width: 562px) 50vw, 275px"
+          className="aspect-224/272 h-auto w-full rounded-[9px] object-cover"
           priority
         />
       </div>
